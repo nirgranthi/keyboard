@@ -12,11 +12,11 @@ export const row1 = [
     ['Digit0', 0, ')'],
     ['Minus', '-', '_'],
     ['Plus', '=', '+'],
-    ['Backspace', 'Backspace', '']
+    ['Backspace', 'Backspace', '', 'k-tab']
 ]
 
 export const row2 = [
-    ['Tab', 'Tab', ''],
+    ['Tab', 'Tab', '', 'k-tab'],
     ['KeyQ', 'Q', ''],
     ['KeyW', 'W', ''],
     ['KeyE', 'E', ''],
@@ -33,7 +33,7 @@ export const row2 = [
 ]
 
 export const row3 = [
-    ['CapsLock', 'Caps Lock', ''],
+    ['CapsLock', 'Caps Lock', '', 'k-caps'],
     ['KeyA', 'A', ''],
     ['KeyS', 'S', ''],
     ['KeyD', 'D', ''],
@@ -45,11 +45,11 @@ export const row3 = [
     ['KeyL', 'L', ''],
     ['Semicolon', ';', ':'],
     ['Quote', "'", '"'],
-    ['Enter', 'Enter', '']
+    ['Enter', 'Enter', '', 'k-enter']
 ]
 
 export const row4 = [
-    ['ShiftLeft', 'Shift', ''],
+    ['ShiftLeft', 'Shift', '', 'k-shift-l'],
     ['KeyZ', 'Z', ''],
     ['KeyX', 'X', ''],
     ['KeyC', 'C', ''],
@@ -60,17 +60,17 @@ export const row4 = [
     ['Comma', ',', '<'],
     ['Period', '.', '>'],
     ['Slash', '/', '?'],
-    ['ShiftRight', 'Shift', '']
+    ['ShiftRight', 'Shift', '', 'k-shift-r']
 ]
 
 export const row5 = [
-    ['ControlLeft', 'Ctrl', ''],
-    ['MetaLeft', '⊞', ''],
+    ['ControlLeft', 'Ctrl', '', 'k-ctrl'],
+    ['MetaLeft', 'Win', ''],
     ['AltLeft', 'Alt', ''],
-    ['Space', '', ''],
+    ['Space', '', '', 'k-space'],
     ['AltRight', 'Alt', ''],
-    ['ContextMenu', '', ''],
+    ['ContextMenu', '☰', ''],
     ['ControlRight', 'Ctrl', '']
 ]
 
-/* ▴◂▾▸ */
+/* ▴◂▾▸ ⊞*/

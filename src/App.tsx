@@ -1,20 +1,36 @@
-import { row1 } from "./rowButtons"
+import { useEffect } from "react"
+import { row1, row2, row3, row4, row5 } from "./rowButtons"
 
 function App() {
-  function handleKeyDown(e: KeyboardEvent) {
-    console.log(e.code)
-  }
 
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      console.log(e.code)
+    }
 
-  window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('keydown', handleKeyDown)
+
+    return (
+      window.removeEventListener('keydown', handleKeyDown)
+    )
+  }, [])
+
+  const rows = [row1, row2, row3, row4, row5]
+
   return (
-    <>
-      <div>
-        {row1.map((key, i) => (
-          <div key={i}>{key[1]}</div>
-        ))}
-      </div>
-    </>
+    <div className="keyboard-container" >
+      {rows.map((row, i) => (
+        <div key={i} className="row" >
+
+          {row.map((key, i) => (
+            <span key={i} className={`button ${key[3]}`}>
+              {key[1]}
+            </span>
+          ))}
+          
+        </div>
+      ))}
+    </div>
   )
 }
 
