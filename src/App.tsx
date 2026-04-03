@@ -23,8 +23,16 @@ function App() {
   })
 
   function checkkey(key: string) {
-    if (active.includes(key)) return 'active'
+    if (active.includes(key)) {
+      playSound()
+      return 'active'
+    }
     else return ''
+  }
+
+  function playSound() {
+    const clickSound: HTMLAudioElement = new Audio("/buttonClickSound.wav")
+    clickSound.play().catch(e => console.log("error while playing sound: ", e))
   }
 
   const rows = [row1, row2, row3, row4, row5]
@@ -35,7 +43,7 @@ function App() {
         <div key={i} className="row" >
 
           {row.map((key, i) => (
-            <span key={i} className={`button ${checkkey(key[0])} ${key[3]}`}>
+            <span key={i} className={`button ${checkkey(key[0])} ${key[3]}`} onClick={playSound} >
               {key[1]}
             </span>
           ))}
