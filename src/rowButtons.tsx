@@ -11,7 +11,7 @@ export const row1 = [
     ['Digit9', '9', '('],
     ['Digit0', '0', ')'],
     ['Minus', '-', '_'],
-    ['Plus', '=', '+'],
+    ['Equal', '=', '+'],
     ['Backspace', 'Backspace', '', 'k-tab']
 ]
 
