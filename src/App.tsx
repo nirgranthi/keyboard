@@ -15,10 +15,16 @@ import {
   numpadRow1,
   numpadGridKeys
 } from './rowButtons'
+import { defaultPassages, type Passage } from './passages'
 
 interface LastKeyInfo {
   code: string
   label: string
+}
+
+interface FadingLine {
+  id: number
+  text: string
 }
 
 export default function App() {
@@ -34,6 +40,30 @@ export default function App() {
   const [lastKey, setLastKey] = useState<LastKeyInfo | null>(null)
   const [keyCount, setKeyCount] = useState<number>(0)
   const [theme, setTheme] = useState<'cyan' | 'amber' | 'emerald' | 'magenta' | 'classic'>('cyan')
+
+  // Typing Prompter State
+  const [passages, setPassages] = useState<Passage[]>(defaultPassages)
+  const [selectedPassageId, setSelectedPassageId] = useState<string>('three-body-orbit')
+  const [currentLineIndex, setCurrentLineIndex] = useState<number>(0)
+  const [currentCharIndex, setCurrentCharIndex] = useState<number>(0)
+  const [fadingLines, setFadingLines] = useState<FadingLine[]>([])
+  const [hasMistake, setHasMistake] = useState<boolean>(false)
+  const [customModalOpen, setCustomModalOpen] = useState<boolean>(false)
+  const [customTextDraft, setCustomTextDraft] = useState<string>('')
+  const [prompterVisible, setPrompterVisible] = useState<boolean>(true)
+
+  // Typing Stats Tracking
+  const [wpm, setWpm] = useState<number>(0)
+  const [accuracy, setAccuracy] = useState<number>(100)
+  const totalCorrectCharsRef = useRef<number>(0)
+  const totalMistakesRef = useRef<number>(0)
+  const typingStartTimeRef = useRef<number | null>(null)
+  const lineCounterRef = useRef<number>(0)
+
+  const activePassage = passages.find(p => p.id === selectedPassageId) || passages[0]
+  const currentLine = activePassage.lines[currentLineIndex] || ''
+  const nextLine = activePassage.lines[currentLineIndex + 1] || null
+  const isPassageCompleted = currentLineIndex >= activePassage.lines.length
 
   // Audio playback pool for zero-latency polyphony
   const audioPoolRef = useRef<HTMLAudioElement[]>([])
@@ -86,6 +116,101 @@ export default function App() {
     })
   }, [volume])
 
+  // Restart or reset typing test
+  const handleRestart = useCallback(() => {
+    setCurrentLineIndex(0)
+    setCurrentCharIndex(0)
+    setFadingLines([])
+    setHasMistake(false)
+    setWpm(0)
+    setAccuracy(100)
+    totalCorrectCharsRef.current = 0
+    totalMistakesRef.current = 0
+    typingStartTimeRef.current = null
+  }, [])
+
+  const handlePassageSelect = (id: string) => {
+    setSelectedPassageId(id)
+    handleRestart()
+  }
+
+  // Load custom text
+  const handleSaveCustomText = () => {
+    const parsedLines = customTextDraft
+      .split('\n')
+      .map(line => line.trim())
+      .filter(line => line.length > 0)
+
+    if (parsedLines.length === 0) return
+
+    const customPassage: Passage = {
+      id: `custom-${Date.now()}`,
+      title: 'Custom Passage',
+      subtitle: 'The Three-Body Problem Excerpt',
+      lines: parsedLines
+    }
+
+    setPassages(prev => [customPassage, ...prev.filter(p => !p.id.startsWith('custom-'))])
+    setSelectedPassageId(customPassage.id)
+    setCustomModalOpen(false)
+    setCustomTextDraft('')
+    handleRestart()
+  }
+
+  // Handle typing progression logic
+  const processTypedChar = useCallback((char: string) => {
+    if (isPassageCompleted || !currentLine) return
+
+    if (typingStartTimeRef.current === null) {
+      typingStartTimeRef.current = performance.now()
+    }
+
+    const expectedChar = currentLine[currentCharIndex]
+
+    if (char === expectedChar) {
+      totalCorrectCharsRef.current += 1
+      setHasMistake(false)
+
+      // Calculate WPM and Accuracy
+      if (typingStartTimeRef.current !== null) {
+        const elapsedMinutes = (performance.now() - typingStartTimeRef.current) / 60000
+        if (elapsedMinutes > 0.01) {
+          const words = totalCorrectCharsRef.current / 5
+          setWpm(Math.round(words / elapsedMinutes))
+        }
+      }
+
+      const totalAttempts = totalCorrectCharsRef.current + totalMistakesRef.current
+      if (totalAttempts > 0) {
+        setAccuracy(Math.round((totalCorrectCharsRef.current / totalAttempts) * 100))
+      }
+
+      // If reached end of current line -> trigger beautiful fade away!
+      if (currentCharIndex + 1 >= currentLine.length) {
+        lineCounterRef.current += 1
+        const lineId = lineCounterRef.current
+        setFadingLines(prev => [...prev, { id: lineId, text: currentLine }])
+
+        // Advance to next line
+        setCurrentLineIndex(idx => idx + 1)
+        setCurrentCharIndex(0)
+
+        // Clean up fading line after animation completes
+        setTimeout(() => {
+          setFadingLines(prev => prev.filter(item => item.id !== lineId))
+        }, 750)
+      } else {
+        setCurrentCharIndex(idx => idx + 1)
+      }
+    } else {
+      // Mistake typed
+      totalMistakesRef.current += 1
+      const totalAttempts = totalCorrectCharsRef.current + totalMistakesRef.current
+      setAccuracy(Math.round((totalCorrectCharsRef.current / totalAttempts) * 100))
+      setHasMistake(true)
+    }
+  }, [currentLine, currentCharIndex, isPassageCompleted])
+
   // Key event listeners
   useEffect(() => {
     const preventKeys = new Set([
@@ -110,6 +235,18 @@ export default function App() {
           label: e.key.length === 1 ? e.key.toUpperCase() : e.code
         })
         setKeyCount(c => c + 1)
+
+        // Typing prompter character evaluation
+        if (prompterVisible && !isPassageCompleted) {
+          if (e.key === 'Backspace') {
+            if (currentCharIndex > 0) {
+              setCurrentCharIndex(idx => idx - 1)
+              setHasMistake(false)
+            }
+          } else if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+            processTypedChar(e.key)
+          }
+        }
       }
 
       setActiveKeys(prev => {
@@ -146,7 +283,7 @@ export default function App() {
       window.removeEventListener('keyup', handleKeyUp)
       window.removeEventListener('blur', handleBlur)
     }
-  }, [playSound])
+  }, [playSound, prompterVisible, isPassageCompleted, currentCharIndex, processTypedChar])
 
   // Virtual key interaction handlers
   const handleKeyPointerDown = (item: KeyItem) => {
@@ -166,6 +303,28 @@ export default function App() {
     if (item.code === 'CapsLock') setCapsLockActive(prev => !prev)
     if (item.code === 'NumLock') setNumLockActive(prev => !prev)
     if (item.code === 'ScrollLock') setScrollLockActive(prev => !prev)
+
+    // Virtual key input to typing prompter
+    if (prompterVisible && !isPassageCompleted) {
+      if (item.code === 'Backspace') {
+        if (currentCharIndex > 0) {
+          setCurrentCharIndex(idx => idx - 1)
+          setHasMistake(false)
+        }
+      } else if (item.code === 'Space') {
+        processTypedChar(' ')
+      } else if (item.label && item.label.length === 1) {
+        // If Shift or Caps is active, use uppercase, else check lowercase
+        const expected = currentLine[currentCharIndex]
+        if (expected) {
+          if (expected.toUpperCase() === item.label.toUpperCase()) {
+            processTypedChar(expected)
+          } else {
+            processTypedChar(item.label)
+          }
+        }
+      }
+    }
   }
 
   const handleKeyPointerUp = (item: KeyItem) => {
@@ -311,6 +470,16 @@ export default function App() {
             ))}
           </div>
 
+          {/* Prompter Toggle Button */}
+          <button
+            type="button"
+            className={`reset-btn ${prompterVisible ? 'active-toggle' : ''}`}
+            onClick={() => setPrompterVisible(prev => !prev)}
+            title="Toggle Three-Body Typing Prompter"
+          >
+            {prompterVisible ? 'Hide Prompter' : 'Show Prompter'}
+          </button>
+
           {/* Clear / Reset Active Keys Button */}
           <button
             type="button"
@@ -322,6 +491,171 @@ export default function App() {
           </button>
         </div>
       </header>
+
+      {/* Line-by-Line "Three-Body Problem" Fading Typing Prompter */}
+      {prompterVisible && (
+        <section className="typing-prompter" aria-label="Book Typing Prompter">
+          <div className="prompter-topbar">
+            <div className="prompter-title-wrap">
+              <span className="prompter-badge">THREE-BODY TYPING</span>
+              <h2 className="prompter-title">{activePassage.title}</h2>
+              <span className="prompter-subtitle">— {activePassage.subtitle}</span>
+            </div>
+
+            <div className="prompter-stats">
+              <div className="prompter-stat-pill">
+                <span className="stat-label">LINE:</span>
+                <span className="stat-value">
+                  {Math.min(currentLineIndex + 1, activePassage.lines.length)}/{activePassage.lines.length}
+                </span>
+              </div>
+              <div className="prompter-stat-pill">
+                <span className="stat-label">WPM:</span>
+                <span className="stat-value highlight">{wpm}</span>
+              </div>
+              <div className="prompter-stat-pill">
+                <span className="stat-label">ACCURACY:</span>
+                <span className="stat-value">{accuracy}%</span>
+              </div>
+            </div>
+
+            <div className="prompter-controls">
+              <select
+                value={selectedPassageId}
+                onChange={(e) => handlePassageSelect(e.target.value)}
+                className="prompter-select"
+                aria-label="Select book passage"
+              >
+                {passages.map(p => (
+                  <option key={p.id} value={p.id}>{p.title}</option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                className="prompter-btn"
+                onClick={() => setCustomModalOpen(true)}
+                title="Paste custom excerpt from The Three-Body Problem"
+              >
+                Paste Excerpt
+              </button>
+
+              <button
+                type="button"
+                className="prompter-btn"
+                onClick={handleRestart}
+                title="Restart passage"
+              >
+                Restart
+              </button>
+            </div>
+          </div>
+
+          {/* Line Display Viewport with Fade-Away Animations */}
+          <div className="prompter-viewport">
+            {/* Completed Lines Fading Away */}
+            {fadingLines.map(fLine => (
+              <div key={fLine.id} className="prompter-line line-fading">
+                {fLine.text}
+              </div>
+            ))}
+
+            {/* Current Active Line */}
+            {!isPassageCompleted && (
+              <div className={`prompter-line line-active ${hasMistake ? 'line-has-error' : ''}`}>
+                {currentLine.split('').map((char, idx) => {
+                  let charState = 'char-upcoming'
+                  if (idx < currentCharIndex) charState = 'char-typed'
+                  else if (idx === currentCharIndex) charState = hasMistake ? 'char-current char-error' : 'char-current'
+
+                  return (
+                    <span key={idx} className={`prompter-char ${charState}`}>
+                      {char === ' ' ? '\u00A0' : char}
+                    </span>
+                  )
+                })}
+              </div>
+            )}
+
+            {/* Upcoming Next Line (Ghosted preview) */}
+            {!isPassageCompleted && nextLine && (
+              <div className="prompter-line line-upcoming">
+                {nextLine}
+              </div>
+            )}
+
+            {/* Passage Completion Banner */}
+            {isPassageCompleted && (
+              <div className="prompter-completed-banner">
+                <div className="completed-glow-icon">★</div>
+                <h3 className="completed-title">Passage Completed!</h3>
+                <p className="completed-subtitle">
+                  You typed all {activePassage.lines.length} lines at {wpm} WPM with {accuracy}% accuracy.
+                </p>
+                <button type="button" className="prompter-btn btn-primary" onClick={handleRestart}>
+                  Type Again
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Progress Indicator Line */}
+          <div className="prompter-progress-track">
+            <div
+              className="prompter-progress-bar"
+              style={{
+                width: `${Math.min(100, (currentLineIndex / activePassage.lines.length) * 100)}%`
+              }}
+            />
+          </div>
+        </section>
+      )}
+
+      {/* Custom Text Modal */}
+      {customModalOpen && (
+        <div className="modal-backdrop" onClick={() => setCustomModalOpen(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 className="modal-title">Load Custom Book Pages</h3>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => setCustomModalOpen(false)}
+                aria-label="Close modal"
+              >
+                ✕
+              </button>
+            </div>
+            <p className="modal-description">
+              Paste your favorite excerpt or pages from <em>The Three-Body Problem</em> below. It will be split line-by-line for interactive typing:
+            </p>
+            <textarea
+              rows={8}
+              value={customTextDraft}
+              onChange={(e) => setCustomTextDraft(e.target.value)}
+              placeholder="Paste lines of text here..."
+              className="modal-textarea"
+            />
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="modal-btn btn-secondary"
+                onClick={() => setCustomModalOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="modal-btn btn-primary"
+                onClick={handleSaveCustomText}
+                disabled={!customTextDraft.trim()}
+              >
+                Load & Start Typing
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Main Full-Size 104-Key Desktop Keyboard Chassis */}
       <div className="keyboard-chassis">
@@ -466,14 +800,6 @@ export default function App() {
           </div>
         </section>
       </div>
-
-      {/* Footer Info & Instructions */}
-      <footer className="keyboard-footer">
-        <div className="footer-hint">
-          <span className="kbd-shortcut-badge">Tip</span>
-          <span>Press physical keys on your keyboard or click buttons with your mouse to test keys and hear audio feedback.</span>
-        </div>
-      </footer>
     </div>
   )
 }
