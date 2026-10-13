@@ -72,7 +72,7 @@ export default function App() {
   useEffect(() => {
     const pool: HTMLAudioElement[] = []
     for (let i = 0; i < 12; i++) {
-      const audio = new Audio('/buttonClickSound.wav')
+      const audio = new Audio(`${import.meta.env.BASE_URL}buttonClickSound.wav`)
       audio.preload = 'auto'
       audio.volume = 0.8
       pool.push(audio)
@@ -104,7 +104,7 @@ export default function App() {
       if (next) {
         setTimeout(() => {
           try {
-            const previewAudio = new Audio('/buttonClickSound.wav')
+            const previewAudio = new Audio(`${import.meta.env.BASE_URL}buttonClickSound.wav`)
             previewAudio.volume = volume
             previewAudio.play().catch(err => { void err })
           } catch (err) {
